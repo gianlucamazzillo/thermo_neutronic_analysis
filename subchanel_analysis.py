@@ -8,7 +8,7 @@ from fluid_properties import (
 def calculate_subchannel_geometry(
         pitch: float,
         rod_diameter: float,
-) -> tuple[float, float]:
+) -> tuple[float, float, float]:
 
     flow_area = pitch**2 - pi*rod_diameter**2 / 4
 
@@ -27,6 +27,14 @@ def calculate_cheng_todreas_friction_factor(
         rod_diameter: float,
         reynolds_number: float,
 ) -> tuple[float, float]:
+
+    pitch_ratio = pitch / rod_diameter
+
+    if not 1.1 <= pitch_ratio <= 1.5:
+        raise ValueError("Pitch-to-diameter ratio must be between 1.1 and 1.5.")
+
+    if reynolds_number <= 0:
+        raise ValueError("Reynolds number must be positive.")
 
     #empirical coeeficients
     a= 35.55
@@ -166,28 +174,44 @@ if __name__ == "__main__":
     
     # -------------------------- CFD VALIDATION --------------------------
 
- #   cfd_pressure_gradient = None  # Pa/m
+    cfd_pressure_gradient = 16.15287016  # Pa/m
 
-#    if cfd_pressure_gradient is not None:
+    cfd_friction_factor = calculate_darcy_friction_factor(
+        pressure_gradient=cfd_pressure_gradient,
+        hydraulic_diameter=hydraulic_diameter,
+        density=water.density,
+        mean_velocity=mean_velocity,
+    )
 
- #       cfd_friction_factor = calculate_darcy_friction_factor(
-  #          pressure_gradient=cfd_pressure_gradient,
-   #         hydraulic_diameter=hydraulic_diameter,
-    #        density=water.density,
-     #       mean_velocity=mean_velocity,
-      #  )
+    relative_error = (
+        abs(cfd_friction_factor - theoretical_friction_factor)
+        / theoretical_friction_factor
+        * 100
+    )
 
-       # relative_error = calculate_relative_error(
-        #    numerical_value=cfd_friction_factor,
-         #   reference_value=theoretical_friction_factor,
-        #)
+    # -------------------- CFD ENTRY LENGTH --------------------
 
-        #print("\nCFD RESULTS")
-        #print(f"Pressure gradient: {cfd_pressure_gradient:.5f} Pa/m")
-        #print(f"Darcy friction factor: {cfd_friction_factor:.5f}")
-        #print(f"Relative error: {relative_error:.3f} %")
+    outlet_max_velocity = 0.10362916  # m/s
 
+    target_velocity = 0.99 * outlet_max_velocity
 
+    cfd_entry_length = np.interp(
+        target_velocity,
+        [0.10223700, 0.10261476],
+        [0.350, 0.375],
+    )
+
+    entry_length_deviation = (
+        abs(cfd_entry_length - entry_length)
+        / entry_length * 100
+    )
+
+    print("\nCFD RESULTS")
+    print(f"Pressure gradient: {cfd_pressure_gradient:.5f} Pa/m")
+    print(f"Darcy friction factor: {cfd_friction_factor:.5f}")
+    print(f"Relative error: {relative_error:.3f} %")
+    print(f"CFD entry length: {cfd_entry_length:.5f} m")
+    print(f"Entry length deviation: {entry_length_deviation:.3f} %")
 
 
 
